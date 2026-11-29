@@ -57,7 +57,7 @@
      profile / spec, no bitrate or CRF). crf: [min, max, default]. */
   const CODECS = {
     h264: {
-      label: "H.264", encoders: ["libx264", "h264_videotoolbox", "h264_nvenc", "h264_qsv", "h264_amf"],
+      label: "H.264", encoders: ["libx264", "h264_videotoolbox", "h264_nvenc", "h264_qsv", "h264_amf", "h264_mf"],
       containers: ["mp4", "mov", "mkv"], rate: ["crf", "vbr", "cbr"], crf: [0, 51, 18],
       pixFmts: ["yuv420p", "yuv422p", "yuv444p", "yuv420p10le", "yuv422p10le"],
     },
@@ -105,6 +105,7 @@
     h264_nvenc: { label: "NVIDIA NVENC", hw: "nvenc", pix: ["yuv420p", "yuv444p", "yuv420p10le"] },
     h264_qsv: { label: "Intel Quick Sync", hw: "qsv", pix: ["yuv420p"] },
     h264_amf: { label: "AMD AMF", hw: "amf", pix: ["yuv420p"] },
+    h264_mf: { label: "Windows Media Foundation", hw: "mf", pix: ["yuv420p"] },
     libx265: { label: "x265 (software)" },
     hevc_videotoolbox: { label: "Apple Silicon VideoToolbox", hw: "videotoolbox", pix: ["yuv420p", "yuv420p10le"] },
     hevc_nvenc: { label: "NVIDIA NVENC", hw: "nvenc", pix: ["yuv420p", "yuv420p10le", "yuv444p"] },
@@ -254,7 +255,17 @@
     return available ? list.filter((e) => available.has(e)) : list.slice();
   }
 
-  /** opts: {available: Set|null, presets: {id: spec} (user presets)}.
+  /* Create Summat, 29 Nov (docs/LICENCE_PLAN.md): with the "lgpl" encoder policy (FABLECUT_ENCODER_POLICY=lgpl,
+     off by default) an H.264 export with no encoder chosen takes the GPU encoders, then Windows Media Foundation,
+     then x264 - the same order as Create Summat. Default ("x264"): the list order, x264 first, as before. */
+  const LGPL_ORDER = ["h264_nvenc", "h264_qsv", "h264_amf", "h264_videotoolbox", "h264_mf", "libx264"];
+  const ENV_POLICY = (typeof process !== "undefined" && process.env && process.env.FABLECUT_ENCODER_POLICY) || "x264";
+  function defaultEncoder(codec, avail, policy) {
+    if (policy === "lgpl" && codec === "h264") return LGPL_ORDER.find((e) => avail.includes(e)) || avail[0];
+    return avail[0];
+  }
+
+  /** opts: {available: Set|null, presets: {id: spec} (user presets), policy?: "x264" | "lgpl"}.
    *  Returns {spec, notes:[…what was changed and why]}. */
   function normalize(input, opts = {}) {
     const notes = [];
@@ -302,7 +313,7 @@
     let encoder = v.encoder && C.encoders.includes(v.encoder) ? v.encoder : null;
     if (v.encoder && !encoder) notes.push(`encoder "${v.encoder}" does not make ${C.label}`);
     if (encoder && opts.available && !opts.available.has(encoder)) { notes.push(`this ffmpeg has no ${encoder}`); encoder = null; }
-    if (!encoder) encoder = avail[0] || C.encoders[0];
+    if (!encoder) encoder = defaultEncoder(codec, avail, opts.policy ?? ENV_POLICY) || C.encoders[0];
     if (opts.available && !avail.length) notes.push(`this ffmpeg has no ${C.label} encoder — the export will fail`);
     const E = ENCODERS[encoder] || {};
 
@@ -452,6 +463,7 @@
       else if (E.hw === "videotoolbox") out.push("-q:v", String(Math.max(1, Math.min(100, Math.round((51 - v.crf) * 100 / 51)))));
       else if (E.hw === "qsv") out.push("-global_quality", String(v.crf));
       else if (E.hw === "amf") out.push("-rc", "cqp", "-qp_i", String(v.crf), "-qp_p", String(v.crf), ...(v.codec === "h264" ? ["-qp_b", String(v.crf)] : []));
+      else if (E.hw === "mf") out.push("-rate_control", "quality", "-quality", String(v.crf <= 18 ? 80 : v.crf <= 22 ? 70 : 60));
       if (max && E.hw !== "amf") {
         if (enc === "libsvtav1") out.push("-svtav1-params", `mbr=${max}`);
         else out.push("-maxrate", k(max), "-bufsize", k(max * 2));
@@ -460,10 +472,12 @@
       const peak = max || Math.round(br * 1.5);
       if (E.hw === "nvenc") out.push("-rc", "vbr");
       if (E.hw === "amf") out.push("-rc", "vbr_peak");
+      if (E.hw === "mf") out.push("-rate_control", "pc_vbr");
       out.push("-b:v", k(br), "-maxrate", k(peak), "-bufsize", k(peak * 2));
     } else if (v.rate === "cbr") {
       if (E.hw === "nvenc") out.push("-rc", "cbr");
       if (E.hw === "amf") out.push("-rc", "cbr");
+      if (E.hw === "mf") out.push("-rate_control", "cbr");
       if (E.hw === "videotoolbox") out.push("-constant_bit_rate", "1");
       out.push("-b:v", k(br), "-minrate", k(br), "-maxrate", k(br), "-bufsize", k(br));
       if (enc === "libx264") out.push("-x264-params", "nal-hrd=cbr");

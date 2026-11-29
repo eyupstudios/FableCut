@@ -470,3 +470,23 @@ test("a silent mix through the real ffmpeg measures as silence", (t) => {
   if (r.error) return t.skip("no ffmpeg");
   assert.deepEqual(D.parseEbur128(r.stderr), { lufs: null, truePeak: null, silent: true });
 });
+
+/* Create Summat, 29 Nov (docs/LICENCE_PLAN.md): Windows Media Foundation, and the LGPL encoder policy (off by default) */
+test("lgpl policy: GPU encoders, then Media Foundation, then x264; default unchanged", () => {
+  const av = new Set(["libx264", "h264_mf", "h264_nvenc"]);
+  assert.equal(D.normalize("youtube", { available: av }).spec.video.encoder, "libx264");          // today
+  assert.equal(D.normalize("youtube", { available: av, policy: "lgpl" }).spec.video.encoder, "h264_nvenc");
+  assert.equal(D.normalize("youtube", { available: new Set(["libx264", "h264_mf"]), policy: "lgpl" }).spec.video.encoder, "h264_mf");
+  assert.equal(D.normalize("youtube", { available: new Set(["libx264"]), policy: "lgpl" }).spec.video.encoder, "libx264");
+  assert.equal(D.normalize({ preset: "youtube", video: { encoder: "libx264" } }, { available: av, policy: "lgpl" }).spec.video.encoder,
+    "libx264", "an encoder the user picked stays");
+});
+
+test("Media Foundation gets its own rate-control arguments", () => {
+  const av = new Set(["libx264", "h264_mf"]);
+  const crf = D.normalize({ preset: "youtube", video: { encoder: "h264_mf" } }, { available: av }).spec;
+  const a = D.ffmpegArgs(crf, { fps: 30, input: "jpeg", canvasW: 1920, canvasH: 1080, frame: D.reframe(crf, 1920, 1080), outPath: "o.mp4" }).join(" ");
+  assert.match(a, /-c:v h264_mf .*-rate_control quality -quality 80/);
+  const vbr = D.normalize({ preset: "youtube", video: { encoder: "h264_mf", rate: "vbr", bitrate: 8000 } }, { available: av }).spec;
+  assert.match(D.ffmpegArgs(vbr, { fps: 30, input: "jpeg", canvasW: 1920, canvasH: 1080, frame: D.reframe(vbr, 1920, 1080), outPath: "o.mp4" }).join(" "), /-rate_control pc_vbr -b:v 8000k/);
+});

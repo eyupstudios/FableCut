@@ -133,6 +133,8 @@ function loadEncodeProfiles(force) {
   if (!Object.keys(profiles).length) profiles[BUILTIN_ID] = normalizeProfile(BUILTIN_ID, BUILTIN);
 
   let defaultId = typeof file?.default === "string" ? file.default : BUILTIN_ID;
+  // Create Summat, 29 Nov: the LGPL encoder policy (off by default) makes the Windows Media Foundation profile the default
+  if (process.env.FABLECUT_ENCODER_POLICY === "lgpl" && profiles["delivery-lgpl"]) defaultId = "delivery-lgpl";
   if (!profiles[defaultId]) {
     const first = Object.keys(profiles)[0];
     if (file?.default) issues.push(`default "${file.default}" is not a defined profile — using ${first}`);

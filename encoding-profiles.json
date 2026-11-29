@@ -25,6 +25,18 @@
         "-movflags", "+faststart", "-shortest"
       ]
     },
+    "delivery-lgpl": {
+      "label": "Delivery · H.264 (Windows Media Foundation)",
+      "description": "The default export under the LGPL encoder policy (Create Summat): Windows' own H.264 encoder - the GPU's when there is one - instead of x264.",
+      "jpegQuality": 0.95,
+      "extension": ".mp4",
+      "color": { "matrix": "bt709", "primaries": "bt709", "trc": "bt709", "range": "tv" },
+      "args": [
+        "-c:v", "h264_mf", "-rate_control", "quality", "-quality", "80", "-pix_fmt", "nv12",
+        "-c:a", "aac", "-b:a", "192k",
+        "-movflags", "+faststart", "-shortest"
+      ]
+    },
     "hq": {
       "label": "High quality · H.264 4:2:2 10-bit slow",
       "description": "Best H.264 quality — High 4:2:2 profile, 10-bit. Slower encode, larger file; for mastering and grading round-trips, not for browser or QuickTime playback.",
