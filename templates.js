@@ -379,7 +379,82 @@
         { key: "accent", label: "Button colour", type: "color", targets: ["pill:props.shapes.0.fill"] },
         { key: "background", label: "Background", type: "color", targets: ["comp:background"] },
       ] },
+
+    /* ── Brand kit outros (Create Summat, 29 Nov): the creator's logo, name and colours on an end card. 16:9 keeps
+       everything in the LEFT third so the right two thirds stay free for YouTube's end-screen elements (videos,
+       Subscribe); 9:16 is centred. 20 s / 10 s by default; retime() holds the middle for any length. ── */
+    { id: "brand-end-card", name: "End card — Brand kit (16:9)", group: "Brand kit", width: 1920, height: 1080, duration: 20, hold: 19.4,
+      background: "#0b0b12", tracks: TRACKS4, media: [LOGO_MEDIA],
+      clips: [
+        shape("stripe", "V1", 0, 20, { x: -940, y: 0, shapes: [{ type: "rect", name: "Stripe", w: 40, h: 1080, fill: "#b6f23a",
+          keys: [{ t: 0, h: 0 }, { t: 0.5, h: 1080, ease: "ease-out" }] }] }, { name: "Stripe", clip: { transitionOut: fade(0.6) } }),
+        logo("V2", 0.3, 19.7, { props: { x: -640, y: -170, scale: 0.16 }, clip: { keyframes: { scale: [{ t: 0, v: 0 }, { t: 0.35, v: 0.18, ease: "ease-out" }, { t: 0.5, v: 0.16 }], opacity: [{ t: 0, v: 0 }, { t: 0.15, v: 1 }] }, transitionOut: fade(0.6) } }),
+        text("channel", "V3", 0.6, 19.4, { text: "@yourchannel", font: "Montserrat", fontSize: 64, weight: 800, color: "#ffffff", boxW: 560, boxH: 110, x: -640, y: 40, textShadow: 0, textAnim: "rise-mask" },
+          { name: "Channel", clip: { transitionOut: fade(0.6) } }),
+        text("heading", "V4", 0.9, 19.1, { text: "Thanks for watching", font: "Inter", fontSize: 40, bold: false, color: "#d1d5db", boxW: 560, boxH: 80, x: -640, y: 130, textShadow: 0, textAnim: "clip-reveal" },
+          { name: "Heading", clip: { transitionOut: fade(0.6) } }),
+      ],
+      fields: [
+        { key: "logo", label: "Logo", type: "media", targets: ["logo:mediaId"] },
+        { key: "channel", label: "Channel name", type: "text", targets: ["channel:props.text"] },
+        { key: "heading", label: "Line under it", type: "text", targets: ["heading:props.text"] },
+        { key: "accent", label: "Main colour", type: "color", targets: ["stripe:props.shapes.0.fill"] },
+        { key: "text", label: "Text colour", type: "color", targets: ["channel:props.color"] },
+        { key: "background", label: "Background", type: "color", targets: ["comp:background"] },
+      ] },
+    { id: "brand-end-card-vertical", name: "End card — Brand kit (9:16)", group: "Brand kit", width: 1080, height: 1920, duration: 10, hold: 9.4,
+      background: "#0b0b12", tracks: TRACKS4, media: [LOGO_MEDIA],
+      clips: [
+        shape("stripe", "V1", 0, 10, { x: 0, y: 930, shapes: [{ type: "rect", name: "Stripe", w: 1080, h: 60, fill: "#b6f23a",
+          keys: [{ t: 0, w: 0 }, { t: 0.5, w: 1080, ease: "ease-out" }] }] }, { name: "Stripe", clip: { transitionOut: fade(0.6) } }),
+        logo("V2", 0.3, 9.7, { props: { x: 0, y: -260, scale: 0.3 }, clip: { keyframes: { scale: [{ t: 0, v: 0 }, { t: 0.35, v: 0.33, ease: "ease-out" }, { t: 0.5, v: 0.3 }], opacity: [{ t: 0, v: 0 }, { t: 0.15, v: 1 }] }, transitionOut: fade(0.6) } }),
+        text("channel", "V3", 0.6, 9.4, { text: "@yourchannel", font: "Montserrat", fontSize: 84, weight: 800, color: "#ffffff", boxW: 960, boxH: 140, x: 0, y: 40, textShadow: 0, textAnim: "rise-mask" },
+          { name: "Channel", clip: { transitionOut: fade(0.6) } }),
+        text("heading", "V4", 0.9, 9.1, { text: "Thanks for watching", font: "Inter", fontSize: 52, bold: false, color: "#d1d5db", boxW: 960, boxH: 100, x: 0, y: 160, textShadow: 0, textAnim: "clip-reveal" },
+          { name: "Heading", clip: { transitionOut: fade(0.6) } }),
+      ],
+      fields: [
+        { key: "logo", label: "Logo", type: "media", targets: ["logo:mediaId"] },
+        { key: "channel", label: "Channel name", type: "text", targets: ["channel:props.text"] },
+        { key: "heading", label: "Line under it", type: "text", targets: ["heading:props.text"] },
+        { key: "accent", label: "Main colour", type: "color", targets: ["stripe:props.shapes.0.fill"] },
+        { key: "text", label: "Text colour", type: "color", targets: ["channel:props.color"] },
+        { key: "background", label: "Background", type: "color", targets: ["comp:background"] },
+      ] },
   ];
+
+  /* ── The brand kit's outro, placed in one call (Create Summat, 29 Nov) ──
+     kit: Create Summat's brand kit as its Editor bridge passes it: { channel, outro_text?, font?,
+       colours: { primary, background, text }, logo?: "<a media id already in doc.media>" }.
+     opts: { vertical, seconds (16:9: 10-20, default 20; 9:16: 5-15, default 10), start, track }.
+     No logo in the kit: the logo clip is taken out (never the placeholder logo on a creator's video).
+     A colour that isn't #rrggbb is left at the template's own. Returns { comp, clip } like instantiate. */
+  const OUTRO_SECONDS = { landscape: [10, 20, 20], vertical: [5, 15, 10] };
+  function brandOutro(doc, kit = {}, { vertical = false, seconds, start = 0, track = "V2" } = {}) {
+    const k = isObj(kit) ? kit : {};
+    const c = isObj(k.colours) ? k.colours : {};
+    const [lo, hi, def] = OUTRO_SECONDS[vertical ? "vertical" : "landscape"];
+    const secs = clamp(isNum(seconds) ? seconds : def, lo, hi);
+    const fields = {};
+    const name = String(k.channel || "").trim().slice(0, 60);
+    if (name) fields.channel = name;
+    if (typeof k.outro_text === "string" && k.outro_text.trim()) fields.heading = k.outro_text.trim().slice(0, 80);
+    for (const [key, v] of [["accent", c.primary], ["background", c.background], ["text", c.text]]) if (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v)) fields[key] = v;
+    const logoId = typeof k.logo === "string" && (doc.media || []).some((m) => m.id === k.logo) ? k.logo : null;
+    if (logoId) fields.logo = logoId;
+    const tpl = TEMPLATES.find((t) => t.id === (vertical ? "brand-end-card-vertical" : "brand-end-card"));
+    const before = new Set((doc.media || []).map((m) => m.id));
+    const out = instantiate(doc, tpl, { name: `Outro — ${name || "brand kit"}`, start, track, duration: secs, fields });
+    if (!logoId) {                                      // no logo: no placeholder on the creator's video
+      out.comp.clips = out.comp.clips.filter((x) => x.id !== "logo");
+      out.comp.template.fields = out.comp.template.fields.filter((f) => f.key !== "logo");
+    }
+    const used = new Set(doc.comps.flatMap((cp) => (cp.clips || []).map((x) => x.mediaId)).concat((doc.clips || []).map((x) => x.mediaId)));
+    doc.media = (doc.media || []).filter((m) => before.has(m.id) || used.has(m.id));   // the placeholder isn't left behind
+    if (typeof k.font === "string" && /^[A-Za-z0-9 ]{2,40}$/.test(k.font)) for (const x of out.comp.clips) if (x.kind === "text") x.props.font = k.font;
+    if (fields.text) for (const x of out.comp.clips) if (x.id === "heading") x.props.color = fields.text;
+    return out;
+  }
 
   /** Read a target ("clip:path" or "comp:background") inside a comp; returns {obj, key} to read or write. */
   function resolveTarget(comp, target) {
@@ -572,5 +647,6 @@
     PRESETS, TEMPLATES, CHANNELS, MULTIPLY, EASES, ANCHORS, FIELD_TYPES,
     slug, normalizePreset, findPreset, channelAt, applyPreset, presetFromClip, presetLine,
     normalizeTemplate, findTemplate, resolveTarget, setField, fieldValue, retime, instantiate, templateFromComp, templateLine, asSaved,
+    brandOutro, OUTRO_SECONDS,
   };
 });

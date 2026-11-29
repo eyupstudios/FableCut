@@ -1521,6 +1521,20 @@ what makes it a template:
 | `social-story` | Story — Headline (9:16) | 1080×1920 | 6 s | `headline` `subline` `button` `accent` `background` |
 | `social-quote` | Post — Quote (1:1) | 1080×1080 | 6 s | `quote` `author` `accent` `background` |
 | `social-end-card` | End card — Follow (16:9) | 1920×1080 | 6 s | `heading` `button` `accent` `background` |
+| `brand-end-card` | End card — Brand kit (16:9) | 1920×1080 | 20 s | `logo` `channel` `heading` `accent` `text` `background` |
+| `brand-end-card-vertical` | End card — Brand kit (9:16) | 1080×1920 | 10 s | `logo` `channel` `heading` `accent` `text` `background` |
+
+**Brand kit outro.** `brand-end-card` keeps everything in the LEFT third of the
+frame so YouTube's end-screen elements fit in the right two thirds;
+`brand-end-card-vertical` is centred. `{op:"addBrandOutro", kit:{channel,
+outro_text?, font?, colours:{primary, background, text}, logo?: "<media id>"},
+vertical?, seconds?, start?, track?, id?}` places one filled from a brand kit,
+at the end of the timeline unless `start` is given (16:9: 10-20 s, default 20;
+9:16: 5-15 s, default 10). A kit without a logo gets no logo (never the
+placeholder); colours that aren't `#rrggbb` and odd font names are ignored.
+`node tools/brand-outro.js` does the same on a project read from stdin
+(`{doc, kit, vertical?, seconds?, start?}` -> `{doc, comp, clip, seconds}`),
+touching nothing on disk.
 
 Field types: `text` (a string), `color` (`#rgb`, `#rrggbb` or `#rrggbbaa`) and
 `media` (a media id of a picture: image, svg or video; the clip's kind follows

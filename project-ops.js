@@ -853,6 +853,20 @@
           applyOps([{ op: "addClip", clip: r.clip }]);   // the same checks as any clip: track, locks
           break;
         }
+        case "addBrandOutro": {
+          // {op:"addBrandOutro", kit:{channel, outro_text?, font?, colours:{primary, background, text}, logo?: media id},
+          //  vertical?, seconds?, start? (default: the end of the timeline), track?, id?} - Create Summat's brand kit end card
+          const end = Math.max(0, ...proj.clips.map((c) => (+c.start || 0) + (+c.duration || 0)));
+          let r;
+          try {
+            r = Templates.brandOutro(proj, op.kit || {}, { vertical: !!op.vertical, seconds: op.seconds,
+              start: typeof op.start === "number" ? op.start : end, track: op.track || "V2" });
+          } catch (err) { throw new Error(`addBrandOutro: ${err.message}`); }
+          if (op.id) r.clip.id = String(op.id);
+          notes.push(`+comp ${r.comp.id} (${r.comp.template.id})`);
+          applyOps([{ op: "addClip", clip: r.clip }]);
+          break;
+        }
         case "setTemplate": {
           // {op:"setTemplate", id: comp clip id | comp id, fields?:{key: value}, duration?}
           let comp = CompLib.getComp(proj, op.id);
