@@ -129,3 +129,54 @@ test("tools/brand-outro.js: Create Summat's bridge, JSON in, the project with th
   const broken = spawnSync(process.execPath, [path.join(__dirname, "..", "tools", "brand-outro.js")], { input: "{oops", encoding: "utf8" });
   assert.equal(broken.status, 1);
 });
+
+/* ── The brand kit intro (29 Nov): a logo animation filled from the kit, a card of its own in front ── */
+test("intro: the kit's logo animation in front, the video moved along by its length", () => {
+  const d = doc();
+  d.markers = [{ t: 30, label: "x" }];
+  const { comp, clip } = T.brandIntro(d, KIT, { template: "logo-lines" });
+  assert.equal(comp.template.id, "logo-lines");
+  assert.equal(clip.start, 0);
+  assert.equal(byId(comp, "logo").mediaId, "m_logo");
+  assert.equal(byId(comp, "tagline").props.text, "@PixelPete");
+  assert.equal(byId(comp, "lines").props.shapes[0].stroke, "#FF4D4D");
+  assert.equal(comp.background, "#101820", "a card in the kit's background colour, not see-through");
+  assert.equal(d.clips.find((c) => c.id === "c_v").start, comp.duration, "the video starts after the intro");
+  assert.equal(d.markers[0].t, 30 + comp.duration);
+  assert.ok(!d.media.some((m) => /placeholder/.test(m.src)));
+});
+
+test("intro: no logo in the kit means Logo — Ring with the name only; vertical is a 9:16 card", () => {
+  const d = doc();
+  const { comp } = T.brandIntro(d, { channel: "@x", colours: { primary: "#00FF00" } }, { template: "logo-slam", vertical: true });
+  assert.equal(comp.template.id, "logo-ring");
+  assert.equal(byId(comp, "logo"), undefined);
+  assert.equal(byId(comp, "brand").props.text, "@x");
+  assert.deepEqual([comp.width, comp.height], [1080, 1920]);
+  assert.equal(comp.background, "#0b0b12");
+  assert.equal(T.brandIntro(doc(), KIT, { template: "nonsense" }).comp.template.id, "logo-ring");
+});
+
+test("agent op addBrandIntro: moves the timeline, refuses to move a locked clip unless forced", async (t) => {
+  const p = doc();
+  p.clips.push({ id: "c_lock", kind: "text", track: "V3", start: 10, duration: 2, locked: true, props: { text: "locked" } });
+  const dir = makeDataDir(t, p);
+  const mcp = startMcp(t, dir);
+  await mcp.request("initialize", { protocolVersion: "2025-11-25" });
+  let r = await mcp.callTool("fablecut_patch_project", { ops: [{ op: "addBrandIntro", kit: KIT, id: "c_in" }] });
+  assert.equal(r.isError, true);
+  assert.match(r.text, /locked/);
+  r = await mcp.callTool("fablecut_patch_project", { ops: [{ op: "addBrandIntro", kit: KIT, id: "c_in", force: true, template: "logo-ring" }] });
+  assert.equal(r.isError, false, r.text);
+  const d = readProject(dir);
+  assert.equal(d.clips.find((c) => c.id === "c_in").start, 0);
+  assert.equal(d.clips.find((c) => c.id === "c_v").start, 4);
+});
+
+test("tools/brand-outro.js also makes the intro", () => {
+  const r = spawnSync(process.execPath, [path.join(__dirname, "..", "tools", "brand-outro.js")], { input: JSON.stringify({ doc: doc(), kit: KIT, what: "intro", template: "logo-slam" }), encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.doc.clips.find((c) => c.id === out.clip).start, 0);
+  assert.equal(out.doc.clips.find((c) => c.id === "c_v").start, out.seconds);
+});

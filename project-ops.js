@@ -867,6 +867,21 @@
           applyOps([{ op: "addClip", clip: r.clip }]);
           break;
         }
+        case "addBrandIntro": {
+          // {op:"addBrandIntro", kit, template?: "logo-ring"|"logo-slam"|"logo-lines", vertical?, start? (0), track?, id?, force?}
+          // - the kit's intro as a card in front; everything from `start` on moves along by its length
+          const at = typeof op.start === "number" ? op.start : 0;
+          const moving = proj.clips.filter((c) => (+c.start || 0) >= at - 1e-4);
+          const locked = moving.find((c) => c.locked || (proj.lockedTracks || []).includes(c.track));
+          if (locked && !op.force) throw new Error(`addBrandIntro: clip ${locked.id} is locked and would have to move (force:true moves it anyway)`);
+          let r;
+          try { r = Templates.brandIntro(proj, op.kit || {}, { template: op.template, vertical: !!op.vertical, start: at, track: op.track || "V2" }); }
+          catch (err) { throw new Error(`addBrandIntro: ${err.message}`); }
+          if (op.id) r.clip.id = String(op.id);
+          notes.push(`+comp ${r.comp.id} (${r.comp.template.id}), ${moving.length} clips moved ${r.comp.duration}s`);
+          applyOps([{ op: "addClip", clip: r.clip }]);
+          break;
+        }
         case "setTemplate": {
           // {op:"setTemplate", id: comp clip id | comp id, fields?:{key: value}, duration?}
           let comp = CompLib.getComp(proj, op.id);

@@ -1532,7 +1532,15 @@ vertical?, seconds?, start?, track?, id?}` places one filled from a brand kit,
 at the end of the timeline unless `start` is given (16:9: 10-20 s, default 20;
 9:16: 5-15 s, default 10). A kit without a logo gets no logo (never the
 placeholder); colours that aren't `#rrggbb` and odd font names are ignored.
-`node tools/brand-outro.js` does the same on a project read from stdin
+**Brand kit intro.** `{op:"addBrandIntro", kit, template?: "logo-ring" |
+"logo-slam" | "logo-lines", vertical?, start? (0), track?, id?, force?}` puts
+one of the logo animations, filled from the kit, in front as a card of its own
+(the kit's background colour; 1080×1920 when `vertical`), and moves every clip
+and marker from `start` on along by its length - refused if that would move a
+locked clip, unless `force:true`. No logo in the kit: Logo — Ring with the
+channel name only.
+`node tools/brand-outro.js` does the same on a project read from stdin (`what:"intro"`
+for the intro)
 (`{doc, kit, vertical?, seconds?, start?}` -> `{doc, comp, clip, seconds}`),
 touching nothing on disk.
 

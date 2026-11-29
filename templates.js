@@ -456,6 +456,45 @@
     return out;
   }
 
+  /* ── The brand kit's intro (Create Summat, 29 Nov): one of the logo animations, filled from the kit, as a card of
+     its own in front of the video (the kit's background colour, not see-through), and the rest of the timeline moved
+     along by its length. kit as brandOutro's; template: "logo-ring" | "logo-slam" | "logo-lines" (the kit's
+     intro_template). No logo in the kit: Logo — Ring with the channel name only (the others are only a logo).
+     opts: { template, vertical (the card is 1080x1920), start (default 0), track, shift (default true) }. ── */
+  const INTRO_IDS = ["logo-ring", "logo-slam", "logo-lines"];
+  function brandIntro(doc, kit = {}, { template = "logo-ring", vertical = false, start = 0, track = "V2", shift = true } = {}) {
+    const k = isObj(kit) ? kit : {};
+    const c = isObj(k.colours) ? k.colours : {};
+    const hex = (v) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+    const logoId = typeof k.logo === "string" && (doc.media || []).some((m) => m.id === k.logo) ? k.logo : null;
+    let id = INTRO_IDS.includes(template) ? template : "logo-ring";
+    if (!logoId) id = "logo-ring";
+    const name = String(k.channel || "").trim().slice(0, 60);
+    const fields = {};
+    if (logoId) fields.logo = logoId;
+    if (id === "logo-ring" && name) fields.brand = name;
+    if (id === "logo-lines" && name) fields.tagline = name;
+    if (hex(c.primary)) fields[id === "logo-lines" ? "lines" : "accent"] = c.primary;
+    doc.clips = doc.clips || [];
+    const before = new Set((doc.media || []).map((m) => m.id));
+    const out = instantiate(doc, TEMPLATES.find((t) => t.id === id), { name: `Intro — ${name || "brand kit"}`, start, track, fields });
+    out.comp.background = hex(c.background) ? c.background : "#0b0b12";      // a card of its own, never see-through
+    if (vertical) { out.comp.width = 1080; out.comp.height = 1920; }            // positions are from the centre: they stay
+    if (!logoId) {
+      out.comp.clips = out.comp.clips.filter((x) => x.id !== "logo");
+      out.comp.template.fields = out.comp.template.fields.filter((f) => f.key !== "logo");
+    }
+    const used = new Set(doc.comps.flatMap((cp) => (cp.clips || []).map((x) => x.mediaId)).concat(doc.clips.map((x) => x.mediaId)));
+    doc.media = (doc.media || []).filter((m) => before.has(m.id) || used.has(m.id));
+    if (typeof k.font === "string" && /^[A-Za-z0-9 ]{2,40}$/.test(k.font)) for (const x of out.comp.clips) if (x.kind === "text") x.props.font = k.font;
+    if (shift) {
+      const d = out.comp.duration;
+      for (const x of doc.clips) if ((+x.start || 0) >= start - EPS) x.start = r4((+x.start || 0) + d);
+      if (Array.isArray(doc.markers)) for (const m of doc.markers) if (isNum(m.t) && m.t >= start - EPS) m.t = r4(m.t + d);
+    }
+    return out;
+  }
+
   /** Read a target ("clip:path" or "comp:background") inside a comp; returns {obj, key} to read or write. */
   function resolveTarget(comp, target) {
     const i = String(target).indexOf(":");
@@ -647,6 +686,6 @@
     PRESETS, TEMPLATES, CHANNELS, MULTIPLY, EASES, ANCHORS, FIELD_TYPES,
     slug, normalizePreset, findPreset, channelAt, applyPreset, presetFromClip, presetLine,
     normalizeTemplate, findTemplate, resolveTarget, setField, fieldValue, retime, instantiate, templateFromComp, templateLine, asSaved,
-    brandOutro, OUTRO_SECONDS,
+    brandOutro, OUTRO_SECONDS, brandIntro, INTRO_IDS,
   };
 });
