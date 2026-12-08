@@ -312,14 +312,13 @@ test("fablecut_import_media copies a local file and registers it", async (t) => 
   assert.equal(doc.revision, 2);
 });
 
-test("fablecut_import_media rejects http and loopback https URLs", async (t) => {
+test("fablecut_import_media refuses web links (no downloads)", async (t) => {
   const { dir, mcp } = await boot(t);
-  const http = await mcp.callTool("fablecut_import_media", { path: "http://example.com/a.mp4" });
-  assert.ok(http.isError);
-  assert.match(http.text, /https/i);
-  const loop = await mcp.callTool("fablecut_import_media", { path: "https://127.0.0.1/a.mp4" });
-  assert.ok(loop.isError);
-  assert.match(loop.text, /blocked/i);
+  for (const link of ["http://example.com/a.mp4", "https://127.0.0.1/a.mp4", "https://example.com/a.mp4"]) {
+    const r = await mcp.callTool("fablecut_import_media", { path: link });
+    assert.ok(r.isError, link);
+    assert.match(r.text, /Web links can't be imported/, link);
+  }
   assert.equal(readProject(dir).media.length, 1, "a rejected import must not add media");
 });
 

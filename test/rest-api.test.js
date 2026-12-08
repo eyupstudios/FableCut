@@ -118,68 +118,7 @@ test("seeding the library never overwrites the user's own files", async (t) => {
   assert.ok(listed.includes("Brand.woff2") && listed.includes("Bebas Neue.woff2"));
 });
 
-test("POST /api/import-url rejects non-https and private targets", async (t) => {
-  const { dir, base } = await boot(t);
-  const reject = async (url, expect) => {
-    const res = await fetch(base + "/api/import-url", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url }),
-    });
-    assert.equal(res.status, 400, url);
-    const body = await res.json();
-    assert.match(body.error, expect, url);
-  };
-  await reject("http://example.com/a.mp4", /https/i);
-  await reject("file:///etc/passwd", /https|invalid/i);
-  await reject("https://127.0.0.1/a.mp4", /blocked/i);
-  await reject("https://localhost/a.mp4", /blocked/i);
-  await reject("https://192.168.1.9/a.mp4", /blocked/i);
-  await reject("https://169.254.169.254/latest/meta-data", /blocked/i);
-  assert.equal(fs.readdirSync(path.join(dir, "media")).length, 0);
-});
-
-test("POST /api/import-url downloads into media and returns a same-origin src", async (t) => {
-  const dir = makeDataDir(t);
-  const fixture = await new Promise((resolve) => {
-    const server = http.createServer((req, res) => {
-      if (req.url === "/clip.mp4") {
-        res.writeHead(200, { "Content-Type": "video/mp4" });
-        res.end("fake-mp4-bytes");
-        return;
-      }
-      res.writeHead(404); res.end();
-    });
-    server.listen(0, "127.0.0.1", () => {
-      resolve({ server, url: `http://127.0.0.1:${server.address().port}` });
-    });
-  });
-  t.after(() => fixture.server.close());
-  const { base } = await startServer(t, dir, {
-    // HTTP to 127.0.0.1 only — LAN / metadata stay blocked (see SECURITY.md).
-    FABLECUT_TEST_IMPORT_ALLOW_PRIVATE: "1",
-    // libuv fs.watch on Windows aborts the process when a file is created under
-    // a Temp data dir (uv assertion in fs-event.c). This test only needs the
-    // HTTP handler to finish writing the file.
-    FABLECUT_NO_FS_WATCH: "1",
-  });
-  const res = await fetch(base + "/api/import-url", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ url: fixture.url + "/clip.mp4" }),
-  });
-  assert.equal(res.status, 200);
-  const body = await res.json();
-  assert.equal(body.ok, true);
-  assert.equal(body.name, "clip.mp4");
-  assert.equal(body.src, "/media/clip.mp4");
-  assert.equal(fs.readFileSync(path.join(dir, "media", "clip.mp4"), "utf8"), "fake-mp4-bytes");
-
-  const lan = await fetch(base + "/api/import-url", {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ url: "https://192.168.1.9/a.mp4" }),
-  });
-  assert.equal(lan.status, 400);
-  assert.match((await lan.json()).error, /blocked/i);
-});
+// POST /api/import-url was removed (8 Dec 2026): see test/no-url-import.test.js.
 
 test("GET /api/media lists the media folder", async (t) => {
   const { base } = await boot(t);

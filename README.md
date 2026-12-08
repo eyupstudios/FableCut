@@ -166,10 +166,6 @@ big operation (cutting silences, snapping to the beat, reframing), and every
 - **Sequences** — several timelines in one project (a 16:9 and a 9:16 cut, cut-downs, alternatives) sharing its media and compositions, each with its own canvas, frame rate, mix and delivery settings; switch from the menu at the left of the timeline toolbar
 - **Versions** — non-destructive history: save a version (Ctrl/Cmd+S), automatic versions every 10 minutes and before an agent edits, compare a version with now, restore (the current state is kept as a version first), mark the final cut; backups carry every version, and an unreadable `project.json` is recovered at startup
 - **Proxies** — light, frame-accurate H.264 copies of 4K / HEVC / ProRes footage made in the background (ffmpeg); edit on the proxy with the monitor's **Proxy** button, export always renders the originals
-- **Import from URL** — **+ URL** downloads an HTTPS video/audio/image into
-  `./media/` (same-origin after import). Remote SVG is refused. Agents use
-  `fablecut_import_media` with an `https://` path. The URL is not kept as
-  `media.src` — that would taint the canvas and break export.
 - **Audio Hold** — timeline toolbar toggle: while paused, loops **one frame** of
   audio at the playhead (useful when stepping frame-by-frame). Scrubbing or
   frame-step retargets the held slice; meters stay live. **Play** / **Pause**
@@ -408,7 +404,7 @@ removal fetches its model from a CDN on first use.
 The server binds **127.0.0.1 only** (v1.3.1+). To use it from another device on
 your LAN, opt in explicitly: `HOST=0.0.0.0 FABLECUT_ALLOWED_HOSTS=<your-ip> node server.js`.
 
-Drop media into the window (or `./media/`), paste an HTTPS URL via **+ URL**,
+Drop media into the window (or `./media/`) or use **+ Import**,
 drag clips onto the timeline, edit, export.
 
 To keep your work outside the checkout, set **`FABLECUT_DATA_DIR`** — it moves
@@ -506,7 +502,7 @@ Three equivalent control surfaces:
    they need (`fablecut_docs {section:"props"}`).
 2. **The file** — read `project.json`, modify, bump `revision`, write. The UI
    live-reloads.
-3. **REST** — `GET/PUT /api/project`, `POST /api/upload`, `POST /api/import-url`,
+3. **REST** — `GET/PUT /api/project`, `POST /api/upload`,
    `GET /api/library`, `GET /api/export/profiles`, SSE at `/api/events`. See
    CLAUDE.md for the full list.
 
@@ -573,7 +569,6 @@ subgraph group_project_media["Project And Media"]
   node_project_store[("Project Store<br/>[paths.js]")]
   node_media_store[("Media Store<br/>[paths.js]")]
   node_asset_library[("Asset Library<br/>[server.js]")]
-  node_url_importer["URL Importer<br/>[import-url.js]"]
 end
 
 subgraph group_agent_api["Agent Control"]
@@ -608,9 +603,6 @@ node_rest_api -->|"serves media"| node_media_store
 node_rest_api -->|"lists assets"| node_asset_library
 node_mcp_server -->|"checks server"| node_rest_api
 node_mcp_server -->|"patches project"| node_project_store
-node_mcp_server -->|"imports media"| node_url_importer
-node_url_importer -->|"stores downloads"| node_media_store
-node_rest_api -->|"downloads URLs"| node_url_importer
 node_rest_api -->|"broadcasts changes"| node_sse_hub
 node_sse_hub -->|"pushes changes"| node_browser_ui
 node_timeline_model -->|"renders timeline"| node_compositor
@@ -636,7 +628,6 @@ click node_sse_hub "https://github.com/ronak-create/fablecut/blob/main/server.js
 click node_project_store "https://github.com/ronak-create/fablecut/blob/main/paths.js"
 click node_media_store "https://github.com/ronak-create/fablecut/blob/main/paths.js"
 click node_asset_library "https://github.com/ronak-create/fablecut/blob/main/server.js"
-click node_url_importer "https://github.com/ronak-create/fablecut/blob/main/import-url.js"
 click node_export_engine "https://github.com/ronak-create/fablecut/blob/main/server.js"
 click node_encoding_profiles "https://github.com/ronak-create/fablecut/blob/main/encode-profiles.js"
 click node_reference_analyzer "https://github.com/ronak-create/fablecut/blob/main/analyze.js"
@@ -650,7 +641,7 @@ classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
 classDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
 classDef toneTeal fill:#ccfbf1,stroke:#0f766e,stroke-width:1.5px,color:#134e4a
 class node_browser_ui,node_timeline_model,node_ruler_worker toneBlue
-class node_project_store,node_media_store,node_asset_library,node_url_importer toneAmber
+class node_project_store,node_media_store,node_asset_library toneAmber
 class node_rest_api,node_mcp_server,node_sse_hub toneMint
 class node_compositor,node_audio_engine,node_audio_meter,node_export_engine,node_encoding_profiles toneRose
 class node_reference_analyzer,node_human,node_ai_agent,node_ffmpeg toneIndigo

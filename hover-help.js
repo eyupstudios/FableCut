@@ -26,7 +26,6 @@
     ["Top bar", "#btnAdjust", "Adjustment layer", "Adds a layer that changes the look of everything under it (colour, blur, shake) without touching the clips."],
     // ── media bin
     ["Media", "#btnImport", "Import", "Adds video, sound or picture files from your computer to this project."],
-    ["Media", "#btnImportUrl", "Import from a link", "Downloads a file from a web link (https) into this project."],
     ["Media", "[data-tab=project]", "Project", "The files in this project. Right-click for a new folder."],
     ["Media", "[data-tab=elements]", "Elements", "Pictures to lay over your video: light leaks, textures, stickers."],
     ["Media", "[data-tab=sfx]", "SFX", "Sound effects: whooshes, hits, clicks. Drag one onto the timeline."],
@@ -119,7 +118,6 @@
     ["Export", "#exportWcMode", "Real-time mode", "How the real-time export records: steady quality or steady file size."],
     ["Projects", "[data-pj-view=active]", "Projects", "Your projects in use."],
     ["Projects", "[data-pj-view=archived]", "Archived", "Projects you put away. Open one to bring it back."],
-    ["Media", "#btnDoImportUrl", "Download", "Downloads the file from the link into this project."],
     ["Monitor", ".ef-handle", "Export frame handle", "Drag to move or resize the part of the picture that is exported."],
     ["Export", "#dlvLoud", "Loudness", "Makes the whole video as loud as the sites expect (YouTube about -14) and stops peaks from crackling."],
     ["Export", "#dlvFilename", "File name", "What the finished file is called."],

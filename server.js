@@ -4,8 +4,7 @@
 
    Adds to the browser editor:
      • persistent project      ./project.json      (GET/PUT /api/project)
-     • media library folder    ./media/            (served at /media/*, POST /api/upload,
-                                                    POST /api/import-url)
+     • media library folder    ./media/            (served at /media/*, POST /api/upload)
      • live reload             GET /api/events     (SSE: event "change" for
                                                     project/media/library;
                                                     event "profiles" for
@@ -34,7 +33,7 @@ const {
   buildExportArgs,
   dryRunProfile,
 } = require("./encode-profiles");
-const { downloadImportUrl, maybeFaststart } = require("./import-url");
+const { maybeFaststart } = require("./faststart");
 const { pruneCache } = require("./frame-cache");
 const { createExportJobs } = require("./export-jobs");
 const { denoiseFile, AMOUNT_IDS: DENOISE_AMOUNTS } = require("./denoise");
@@ -1006,34 +1005,6 @@ const server = http.createServer(async (req, res) => {
       }
       sendJSON(res, 200, { ok: true, how, src: "/media/" + encodeURIComponent(path.basename(target)), name: path.basename(from) });
     } catch (e) { sendJSON(res, 400, { error: String(e.message || e) }); }
-    return;
-  }
-
-  /* API: download an HTTPS URL into ./media (same-origin src after import).
-     Body {url}. Rejects http/file/local/private targets. Does not register
-     project media — the client / MCP tool does that, matching /api/upload. */
-  if (p === "/api/import-url" && req.method === "POST") {
-    try {
-      const opts = JSON.parse((await readBody(req)).toString("utf8") || "{}");
-      const ac = new AbortController();
-      // IncomingMessage "close" also fires when the request body finishes, which
-      // would abort a successful download. ServerResponse "close" with
-      // writableEnded still false means the client dropped the connection.
-      res.on("close", () => { if (!res.writableEnded) ac.abort(); });
-      const { target, name } = await downloadImportUrl(opts.url, MEDIA_DIR, {
-        signal: ac.signal,
-        // test/rest-api.test.js: HTTP to 127.0.0.1 only (loopback fixture).
-        // Does not disable SSRF for LAN / metadata / other private ranges.
-        allowLoopback: process.env.FABLECUT_TEST_IMPORT_ALLOW_PRIVATE === "1",
-      });
-      await faststart(target);
-      sendJSON(res, 200, { ok: true, src: "/media/" + encodeURIComponent(name), name });
-    } catch (e) {
-      if (e && e.code === "ABORT_ERR") { try { res.end(); } catch {} return; }
-      const msg = e && e.message ? e.message : String(e);
-      const code = /must be https|invalid URL|blocked:|credentials|unsupported|too large|did not return/i.test(msg) ? 400 : 502;
-      sendJSON(res, code, { error: msg });
-    }
     return;
   }
 

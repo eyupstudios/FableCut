@@ -24,7 +24,6 @@ const { loadEncodeProfiles, listProfilesPublic, resolveProfile, profileSummary }
 const {
   APP_DIR, DATA_DIR, MEDIA_DIR, EXPORTS_DIR, ANALYSIS_DIR, LIBRARY_DIR, PROJECT_FILE, PROXIES_DIR, ensureDirs, readSaved, writeSaved,
 } = require("./paths");
-const { downloadImportUrl, kindFromName, maybeFaststart } = require("./import-url");
 const FX = require("./audio-fx");
 const EditOps = require("./edit-ops");
 const ProjectOps = require("./project-ops");
@@ -225,10 +224,10 @@ const TOOLS = [
   },
   {
     name: "fablecut_import_media",
-    description: "Import a media file into FableCut's media library and register it in the project. Pass a local absolute path (copied, including .svg) or an https:// URL (downloaded into ./media/; video/audio/image only — remote SVG is refused). The URL is never kept as the playback src — CORS would break export. Returns the created media entry (use its id in clips).",
+    description: "Import a media file into FableCut's media library and register it in the project. Pass a local absolute path (copied, including .svg). Web links (http/https/any URL) are refused: this editor never downloads anything from the internet. Returns the created media entry (use its id in clips).",
     inputSchema: {
       type: "object",
-      properties: { path: { type: "string", description: "Absolute path to a local file, or an https:// URL to download" } },
+      properties: { path: { type: "string", description: "Absolute path to a local file (web links are refused)" } },
       required: ["path"],
     },
   },
@@ -1915,27 +1914,23 @@ async function callTool(name, args, attempt = 0) {
     case "fablecut_import_media": {
       const src = args.path;
       if (!src) throw new Error("path is required");
-      let target, kind;
-      if (/^https?:\/\//i.test(src)) {
-        if (!/^https:\/\//i.test(src)) throw new Error("URL must be https");
-        const got = await downloadImportUrl(src, MEDIA_DIR);
-        target = got.target;
-        kind = kindFromName(got.name);
-        await maybeFaststart(target);
-      } else {
-        if (!fs.existsSync(src) || !fs.statSync(src).isFile())
-          throw new Error("File not found: " + src);
-        const ext = path.extname(src).toLowerCase();
-        kind = KIND_BY_EXT[ext];
-        if (!kind) throw new Error(`Unsupported extension ${ext}`);
-        if (!fs.existsSync(MEDIA_DIR)) fs.mkdirSync(MEDIA_DIR);
-        let base = path.basename(src).replace(/[^\w.\- ()\[\]]+/g, "_");
-        target = path.join(MEDIA_DIR, base);
-        let i = 1;
-        const stem = path.basename(base, ext);
-        while (fs.existsSync(target)) target = path.join(MEDIA_DIR, `${stem}_${i++}${ext}`);
-        fs.copyFileSync(src, target);
-      }
+      // No downloads: a web link (https://, http://, ftp://, file:// … or a
+      // data:/blob: URL) is refused before the file system is touched. A scheme
+      // needs 2+ letters so a Windows drive path like C:/… is still a local file.
+      if (/^[a-z][a-z0-9+.\-]+:\/\//i.test(src) || /^(data|blob):/i.test(src))
+        throw new Error("Web links can't be imported: this editor only imports files from this computer. Download the file yourself, then import it by its path.");
+      if (!fs.existsSync(src) || !fs.statSync(src).isFile())
+        throw new Error("File not found: " + src);
+      const ext = path.extname(src).toLowerCase();
+      const kind = KIND_BY_EXT[ext];
+      if (!kind) throw new Error(`Unsupported extension ${ext}`);
+      if (!fs.existsSync(MEDIA_DIR)) fs.mkdirSync(MEDIA_DIR);
+      let base = path.basename(src).replace(/[^\w.\- ()\[\]]+/g, "_");
+      let target = path.join(MEDIA_DIR, base);
+      let i = 1;
+      const stem = path.basename(base, ext);
+      while (fs.existsSync(target)) target = path.join(MEDIA_DIR, `${stem}_${i++}${ext}`);
+      fs.copyFileSync(src, target);
       if (!kind) throw new Error("Unsupported media type");
       const entry = {
         id: "m_" + uid(),

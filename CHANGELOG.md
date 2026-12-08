@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **Import from URL** (Create Summat, 8 Dec 2026) — the **+ URL** button and dialog,
+  `POST /api/import-url`, `import-url.js` and the `https://` branch of
+  `fablecut_import_media` are gone: the editor never downloads anything from a web
+  link. Local imports are unchanged; the `+faststart` remux moved to `faststart.js`.
+
 ## [1.18.0] - 2026-10-28
 
 ### Added

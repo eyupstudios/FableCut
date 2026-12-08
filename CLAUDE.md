@@ -22,8 +22,8 @@ Every Claude Code session then has these tools:
   `fablecut_get_project {compact:true}` returns a one-line-per-clip summary instead.
 - `fablecut_patch_project` — apply targeted ops (add/update/remove clip/media,
   set project fields, add and open sequences) without round-tripping the document. **Prefer this for edits.**
-- `fablecut_import_media` — copy a local file (or download an `https://` URL)
-  into `./media/` and register it. The stored `src` is always `/media/…`.
+- `fablecut_import_media` — copy a local file into `./media/` and register it.
+  Web links are refused: the editor never downloads anything. The stored `src` is always `/media/…`.
 - `fablecut_analyze_reference` — turn a reference video into an edit blueprint
   (shots, beats, BPM, energy, drop) + extract its music. See "Remake a reference video".
 - `fablecut_frame` — **look at** a moment and get back an actual image.
@@ -185,8 +185,8 @@ Files: `index.html` + `style.css` + `app.js` (editor UI), `server.js` (API + hos
 ## How Claude Code edits a video
 
 1. Ensure the server is running (background: `node server.js`, or `fablecut_status`).
-2. Put source files in `./media/` (copy them in, import via the UI / **+ URL**,
-   or `fablecut_import_media` with a local path or HTTPS URL).
+2. Put source files in `./media/` (copy them in, import via the UI's **+ Import**,
+   or `fablecut_import_media` with a local path).
 3. Read `project.json`, modify `media` / `clips`, **increment `revision`**, write it back.
 4. The browser UI (if open) reloads instantly. The user previews/exports from the UI.
 
@@ -2227,17 +2227,10 @@ obvious cuts were missed, raise it if motion is being misread as cuts.
   MP4/MOV/M4V uploads are auto-remuxed with `+faststart` (needs ffmpeg on PATH).
   Files copied straight into ./media by external tools skip this — remux big ones
   yourself (`ffmpeg -i in.mp4 -c copy -movflags +faststart out.mp4`) or playback stalls.
-- `POST /api/import-url` — body `{url:"https://…"}` downloads the file into
-  `./media/` and returns `{src,name}` (same-origin `/media/…`, like upload).
-  HTTPS only; rejects localhost, private/link-local/CGNAT addresses, and
-  redirects to those. Remote SVG is refused (`/media/*.svg` is served
-  same-origin as `image/svg+xml` — a scripted SVG opened as a document would
-  run on the editor origin). Does not write `project.json` — register the media
-  afterwards (UI and `fablecut_import_media` do this). Do **not** put a
-  raw `https://` URL (or another origin, including `localhost` on a different
-  port) in `media.src`: canvas CORS would taint the compositor and Fast /
-  WebCodecs export cannot JPEG-encode. Import into `./media` so `src` is
-  `/media/…`, or serve the remote with `Access-Control-Allow-Origin`.
+- There is no URL import (removed 8 Dec 2026): the editor never downloads from a web
+  link. Do **not** put a raw `https://` URL (or another origin, including `localhost`
+  on a different port) in `media.src`: canvas CORS would taint the compositor and
+  Fast / WebCodecs export cannot JPEG-encode. Media must be a file in `./media`.
 - `GET  /api/transcript?src=/media/x.mp4` → `{transcript}` (`null` when the file has none yet; 404 when the
   file is missing) · `POST /api/transcript?src=` (a transcript document) → `{src, words}` ·
   `POST /api/transcript/status {srcs}` → `{status:{src: {words, language, model, duration, created} | false | null}}` ·
