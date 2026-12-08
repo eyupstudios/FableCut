@@ -415,7 +415,7 @@ These are quick looks. For real grading use `props.grade` (see "Color" below).
 | `chromaKey` | "" | hex key color, e.g. `"#00ff00"` for green screen ("" = off) |
 | `chromaTolerance` | 26 | 0–100, how much color distance is keyed out |
 | `chromaSoftness` | 12 | 0–100, edge feather + spill suppression |
-| `bgRemove` | false | AI person cut-out (MediaPipe, loads from CDN on first use; needs internet once) |
+| `bgRemove` | false | AI person cut-out (MediaPipe). Its model is a one-time 4 MB download that only the user starts (inspector → Keying / Cut-out → **Get background cut-out**); until then the clip draws uncut. Agents can't start the download |
 
 **Audio / time** (video/audio):
 | prop | default | notes |
@@ -434,7 +434,7 @@ These are quick looks. For real grading use `props.grade` (see "Color" below).
 | `fontSize` | 72 | px |
 | `color` | "#ffffff" | fill |
 | `color2` | "" | if set: vertical gradient fill color→color2 |
-| `font` | "Segoe UI" | system font, a `library/fonts` family, or ANY Google Font name — unknown names are fetched from Google Fonts automatically |
+| `font` | "Segoe UI" | a system font or a `library/fonts` family — nothing is fetched from the web; any other name draws in the fallback font |
 | `bold` / `weight` | true / 0 | `weight` (300–900) overrides `bold` when non-zero |
 | `italic` `uppercase` | false | |
 | `align` | "center" | left · center · right · **justify** (inserts spaces between words to fill the text box width, or ~85% of the canvas when no box) |
@@ -477,8 +477,8 @@ dropdown + Shuffle), or reproduce it from an agent by writing the same props:
 | `luxury` | Cinzel | uppercase, cream→gold gradient, wide `letterSpacing`, `clip-reveal` |
 
 **Rule for agents: vary the font per title — never reuse one font across a whole
-edit.** Any Google Font name auto-loads; the display faces above ship in
-`library/fonts/`. Placement props (`x`/`y`) are canvas-aware in the styles
+edit.** The faces above and the rest of the font list ship in `library/fonts/`
+(24 families); fonts are never loaded from the web. Placement props (`x`/`y`) are canvas-aware in the styles
 (lower third ≈ `y: height*0.30`).
 
 Switching the style on an **existing** title (inspector dropdown/Shuffle) only
@@ -2423,8 +2423,9 @@ strokeWidth:6, bgColor:"#000000", bgOpacity:0.45, fontSize:88}`. `karaoke`
 dims words until "spoken"; `typewriter` for terminal vibes.
 
 **RTL / Hebrew / Arabic caption**: omit `direction` (defaults to `"auto"`) or set
-`direction:"rtl"` explicitly; pick a font with the script's glyphs (Google Fonts
-work). Animations wipe and stagger in reading order automatically. `letter-pop` /
+`direction:"rtl"` explicitly; pick a font with the script's glyphs (the bundled
+fonts are mostly Latin-only: use a system font such as Segoe UI or Arial, or drop a font file into
+`library/fonts/`). Animations wipe and stagger in reading order automatically. `letter-pop` /
 `wave` animate whole words on Arabic/Indic lines (not isolated letters) so
 cursive joining stays correct.
 

@@ -87,6 +87,8 @@ const SUPERSEDED = {
   "fonts/Roboto.woff2": "a99e7e70a8225591",
   "fonts/Rubik.woff2": "f60c6ef1b75cff9c",
   "fonts/Teko.woff2": "facad9bed4914ede",
+  // 8 Dec 2026 (Create Summat): the list now has 24 families and each licence text
+  "fonts/LICENSES.md": "e98333373cd3bdb6",
 };
 function superseded(rel, file) {
   const old = SUPERSEDED[rel.split(path.sep).join("/")];

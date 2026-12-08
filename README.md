@@ -299,8 +299,8 @@ big operation (cutting silences, snapping to the beat, reframing), and every
   **wave**, **bounce**, **shake**, **clip-reveal**, **zoom-in**, **font-cut**
   (rhythmic typeface cuts), **rise-mask**
 - **Neon glow** for that TikTok caption look
-- Font editor: system fonts, drop-in custom fonts (`library/fonts/`), and **any
-  Google Font by name** — loaded automatically
+- Font editor: system fonts and the fonts in `library/fonts/` (24 bundled families,
+  plus any you drop in). Nothing is loaded from the web
 - Gradient fills, outline, background pills, letter-spacing, line-height,
   weights, italic, uppercase, soft shadows
 - **Text layout** — horizontal Align: left / center / right / **justify**
@@ -399,7 +399,8 @@ node server.js        # → http://localhost:7777
 
 Requirements: **Node 18+** and a Chromium-based browser. **ffmpeg on PATH** is
 optional but recommended (fast export + upload remuxing). AI background
-removal fetches its model from a CDN on first use.
+removal needs a one-time 4 MB download, made only when you press **Get background
+cut-out** in the inspector (Keying / Cut-out); nothing downloads at start-up.
 
 The server binds **127.0.0.1 only** (v1.3.1+). To use it from another device on
 your LAN, opt in explicitly: `HOST=0.0.0.0 FABLECUT_ALLOWED_HOSTS=<your-ip> node server.js`.
@@ -657,8 +658,8 @@ examples in [`library/svg/`](library/svg/).
 
 ## Notes
 
-- The repo ships with **20 Google Fonts** (`library/fonts/`, OFL — see
-  `LICENSES.md` there) and a set of self-authored SVG overlays and animated
+- The repo ships with **24 font families** from Google Fonts (`library/fonts/`: 23 OFL,
+  Permanent Marker Apache-2.0; each licence in `library/fonts/licenses/`, see `LICENSES.md`) and a set of self-authored SVG overlays and animated
   elements (`library/elements/`, `library/svg/`, MIT like the rest of the repo).
 - `library/sfx/` is yours to fill (gitignored): sound-effect sites typically
   don't allow redistributing their files in a public repo, so FableCut doesn't —

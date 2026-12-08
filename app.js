@@ -111,9 +111,11 @@ const FILTER_PRESETS = {
 };
 const SYSTEM_FONTS = ["Segoe UI", "Arial", "Georgia", "Impact", "Courier New",
   "Trebuchet MS", "Verdana", "Times New Roman", "Comic Sans MS", "Consolas"];
-const GOOGLE_FONTS = ["Anton", "Archivo Black", "Abril Fatface", "Barlow", "Bebas Neue",
-  "Caveat", "Inter", "Lobster", "Montserrat", "Oswald", "Pacifico", "Permanent Marker",
-  "Playfair Display", "Poppins", "Roboto", "Roboto Condensed", "Teko"];
+/* Create Summat (8 Dec 2026): every font the editor offers ships in library/fonts (with its
+   licence in library/fonts/licenses) - nothing is fetched from Google Fonts or any other server. */
+const BUNDLED_FONTS = ["Abril Fatface", "Anton", "Archivo Black", "Bangers", "Barlow", "Bebas Neue",
+  "Bungee", "Caveat", "Cinzel", "DM Sans", "Inter", "Lato", "Lobster", "Montserrat", "Oswald", "Pacifico",
+  "Permanent Marker", "Playfair Display", "Poppins", "Righteous", "Roboto", "Roboto Condensed", "Rubik", "Teko"];
 
 /* ── Title styles: cohesive one-tap looks. Each bundles a DIFFERENT font,
    placement and animation, so titles vary instead of all looking basic.
@@ -751,7 +753,6 @@ const runtime = {
   library: {},          // dir -> [{name, rel, src, size}] cached /api/library results
   customFonts: [],      // family names loaded from /library/fonts
   libraryFontReq: new Set(), // library families claimed by a load pass
-  googleLoaded: new Set(),   // loaded from Google Fonts (the font picker lists them)
   fontReq: new Map(),   // font name -> Promise<boolean> (ensureFont)
   undo: [], redo: [],
   seqUndo: new Map(),   // sequence id -> {undo, redo, time, sel}: each sequence keeps its own undo history this session
@@ -7206,6 +7207,7 @@ function renderInspector(lite) {
       ${slider("chromaTolerance", 0, 100, 1, p.chromaTolerance)}
       ${slider("chromaSoftness", 0, 100, 1, p.chromaSoftness)}
       ${check("AI bg remove", "bgRemove", p.bgRemove)}
+      ${bgCutRow()}
     </div>`;
   }
   if (c.kind === "video" || c.kind === "audio") {
@@ -7312,7 +7314,8 @@ function renderInspector(lite) {
   if (c.kind === "text") {
     const fontGroup = (label, fonts) => fonts.length
       ? `<optgroup label="${label}">${fonts.map((f) => `<option ${f === p.font ? "selected" : ""}>${f}</option>`).join("")}</optgroup>` : "";
-    const known = [...SYSTEM_FONTS, ...runtime.customFonts, ...GOOGLE_FONTS, ...runtime.googleLoaded];
+    const libraryFonts = [...new Set([...BUNDLED_FONTS, ...runtime.customFonts])].sort();
+    const known = [...SYSTEM_FONTS, ...libraryFonts];
     html += `<div class="insp-section"><h3>Text</h3>
       ${row("Content", `<textarea data-k="text">${p.text}</textarea>`, "", "text")}
       ${row(hasTextBox(p) && p.boxFit ? "Max size" : "Font size",
@@ -7333,12 +7336,9 @@ function renderInspector(lite) {
     <div class="insp-section"><h3>Font</h3>
       ${row("Family", `<select data-k="font">
         ${fontGroup("System", SYSTEM_FONTS)}
-        ${fontGroup("Library fonts", runtime.customFonts)}
-        ${fontGroup("Google fonts", [...new Set([...GOOGLE_FONTS, ...runtime.googleLoaded])])}
+        ${fontGroup("Library fonts", libraryFonts)}
         ${known.includes(p.font) ? "" : `<option selected>${p.font}</option>`}
       </select>`, "", "font")}
-      ${row("Google font", `<input type="text" data-gfont placeholder="Type any Google Font name…">
-        <button class="btn tiny" data-action="gfont-load">Load</button>`)}
       ${sel("Weight", "weight", [0, 300, 400, 500, 600, 700, 800, 900], p.weight)}
       ${check("Bold", "bold", p.bold)}
       ${check("Italic", "italic", p.italic)}
@@ -7473,17 +7473,11 @@ function renderInspector(lite) {
   els.inspector.querySelectorAll("[data-action]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const a = btn.dataset.action;
+      if (a === "bgcut-get") { getBgCutout(); return; }   // a download, not an edit: no undo step
       pushUndo();
       if (a === "keyoff") c.props.chromaKey = "";
       else if (a === "grad-off") c.props.color2 = "";
       else if (a === "glow-auto") c.props.glowColor = "";
-      else if (a === "gfont-load") {
-        const name = els.inspector.querySelector("[data-gfont]")?.value.trim();
-        if (!name) return;
-        ensureFont(name).then((ok) => { if (!ok) toast(`Couldn't load "${name}" from Google Fonts`); });
-        c.props.font = name;
-        toast(`Loading Google font "${name}"…`);
-      }
       else if (a === "title-shuffle") {
         const keys = Object.keys(TITLE_STYLES).filter((k) => k !== "plain" && k !== c.styleName);
         applyTitleStyle(c, keys[Math.floor(Math.random() * keys.length)], { keepTransform: true });
@@ -11699,10 +11693,15 @@ async function prepareSvgFrame(c, t) {
 }
 
 /* ═════════════ AI BACKGROUND REMOVAL (MediaPipe selfie segmentation) ════════
-   Loaded lazily from CDN the first time a clip sets props.bgRemove. Produces a
-   per-clip person mask consumed by the pixel pipeline below. Degrades politely
-   when offline. */
-const bgSeg = { seg: null, loading: null, failed: false, queue: Promise.resolve(), masks: new Map() };
+   Create Summat (8 Dec 2026): the model is downloaded once, only when the user
+   presses "Get background cut-out" (its size is shown first), by the editor's
+   server into the data folder (bg-cutout.js), and then loaded from this PC
+   (/models/bg-cutout/). Never at start-up, never in the background, never from
+   a CDN. Until it is here a clip with bgRemove draws uncut. Produces a per-clip
+   person mask consumed by the pixel pipeline below; the footage never leaves
+   this PC. */
+const bgSeg = { seg: null, loading: null, failed: false, queue: Promise.resolve(), masks: new Map(),
+  model: null, asked: null, told: false, poll: 0 };
 function loadScript(src) {
   return new Promise((res, rej) => {
     const s = document.createElement("script");
@@ -11710,24 +11709,71 @@ function loadScript(src) {
     document.head.appendChild(s);
   });
 }
+/** Is the model on this PC? Asks the editor's own server once (a local request). */
+function bgCutStatus(force = false) {
+  if (!force && bgSeg.asked) return bgSeg.asked;
+  bgSeg.asked = fetch("/api/bgcut").then((r) => r.json())
+    .then((st) => (bgSeg.model = st))
+    .catch(() => (bgSeg.model = { have: false, error: "the editor server didn't answer" }));
+  return bgSeg.asked;
+}
+const mb1 = (b) => (Math.round((b || 0) / 1e5) / 10).toFixed(1);
+/** The inspector's cut-out line: ready, downloading, or the button with the size. */
+function bgCutRow() {
+  const st = bgSeg.model;
+  if (!st) { bgCutStatus().then(() => { if (els.inspector.isConnected) renderInspector(); }); return ""; }
+  if (st.have) return "";
+  if (st.downloading)
+    return `<div class="insp-note">Downloading the background cut-out… ${mb1(st.loaded)} of ${mb1(st.total || st.downloadBytes)} MB</div>`;
+  return `<div class="insp-note">AI bg remove needs a one-time download: ${mb1(st.downloadBytes)} MB
+      (${Math.round((st.diskBytes || 0) / 1e6)} MB on disk). After that it works offline, and your video never leaves this PC.
+      ${st.error ? `<br>Last try: ${escapeHtml(st.error)}` : ""}</div>
+    <div class="insp-row"><button class="btn tiny" data-action="bgcut-get" title="Downloads the cut-out model once (MediaPipe, Apache-2.0)">Get background cut-out (${mb1(st.downloadBytes)} MB)</button></div>`;
+}
+/** The button: start the one download and follow it. */
+function getBgCutout() {
+  fetch("/api/bgcut/get", { method: "POST" }).then((r) => r.json()).then((st) => {
+    bgSeg.model = st; bgSeg.asked = Promise.resolve(st);
+    renderInspector();
+    clearInterval(bgSeg.poll);
+    bgSeg.poll = setInterval(async () => {
+      const now = await bgCutStatus(true);
+      if (els.inspector.isConnected) renderInspector();
+      if (now.downloading) return;
+      clearInterval(bgSeg.poll);
+      if (now.have) { bgSeg.failed = false; bgSeg.loading = null; toast("Background cut-out is ready"); state.dirtyTimeline = true; }
+      else toast("Couldn't get the background cut-out" + (now.error ? ": " + now.error : ""));
+    }, 500);
+  }).catch(() => toast("Couldn't reach the editor server"));
+}
 function ensureBgSeg() {
   if (bgSeg.seg || bgSeg.failed) return bgSeg.loading || Promise.resolve();
   if (!bgSeg.loading) {
-    const base = "https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation";
-    bgSeg.loading = loadScript(`${base}/selfie_segmentation.js`).then(() => {
-      const seg = new SelfieSegmentation({ locateFile: (f) => `${base}/${f}` });
-      seg.setOptions({ modelSelection: 1 });
-      seg.onResults((r) => {
-        if (!bgSeg.currentClip) return;
-        let cv = bgSeg.masks.get(bgSeg.currentClip);
-        if (!cv) { cv = document.createElement("canvas"); bgSeg.masks.set(bgSeg.currentClip, cv); }
-        cv.width = r.segmentationMask.width; cv.height = r.segmentationMask.height;
-        cv.getContext("2d").drawImage(r.segmentationMask, 0, 0);
+    bgSeg.loading = bgCutStatus().then((st) => {
+      if (!st || !st.have) {
+        bgSeg.loading = null;   // ask again after the download
+        if (!bgSeg.told) {
+          bgSeg.told = true;
+          toast("Background cut-out isn't downloaded yet: select the clip and press Get background cut-out in Keying / Cut-out.");
+        }
+        return;
+      }
+      const base = "/models/bg-cutout";
+      return loadScript(`${base}/selfie_segmentation.js`).then(() => {
+        const seg = new SelfieSegmentation({ locateFile: (f) => `${base}/${f}` });
+        seg.setOptions({ modelSelection: 1 });
+        seg.onResults((r) => {
+          if (!bgSeg.currentClip) return;
+          let cv = bgSeg.masks.get(bgSeg.currentClip);
+          if (!cv) { cv = document.createElement("canvas"); bgSeg.masks.set(bgSeg.currentClip, cv); }
+          cv.width = r.segmentationMask.width; cv.height = r.segmentationMask.height;
+          cv.getContext("2d").drawImage(r.segmentationMask, 0, 0);
+        });
+        bgSeg.seg = seg;
+      }).catch(() => {
+        bgSeg.failed = true;
+        toast("Background removal couldn't start. Using chroma key still works.");
       });
-      bgSeg.seg = seg;
-    }).catch(() => {
-      bgSeg.failed = true;
-      toast("Background removal unavailable — couldn't load MediaPipe (offline?). Using chroma key still works.");
     });
   }
   return bgSeg.loading;
@@ -16619,7 +16665,8 @@ function drawText(c, p, local) {
 
 /* ═══════════════════════════ FONTS ═══════════════════════════ */
 /* Custom fonts: any .ttf/.otf/.woff/.woff2 in ./library/fonts is registered
-   under its file name (sans extension). Google fonts load on demand by name. */
+   under its file name (sans extension). Nothing is loaded from the web: a font
+   that is neither installed on this PC nor in the library draws in the fallback. */
 let libraryFontsReady = null; // the first library pass; ensureFont waits on it
 function loadLibraryFonts() {
   const pass = (async () => {
@@ -16674,10 +16721,6 @@ function fontIsVariable(buf) {
   } catch { }
   return false;
 }
-/* Every weight, upright and italic, in one request: the API leaves out the
-   styles a family doesn't have, and answers 400 for a name it doesn't know. */
-const GOOGLE_FONT_STYLES = "ital,wght@" + [0, 1].flatMap((i) =>
-  [100, 200, 300, 400, 500, 600, 700, 800, 900].map((w) => `${i},${w}`)).join(";");
 const FONT_READY = Promise.resolve(true);
 let fontProbe = null;
 /* Installed on this machine? A known face measures differently from the
@@ -16696,32 +16739,17 @@ function fontRegistered(name) {
   for (const f of document.fonts) if (f.family.replace(/^["']|["']$/g, "") === name) return true;
   return false;
 }
-/* Make `name` drawable: system and library fonts already are, anything else
-   comes from Google Fonts. Resolves false when there is no such font. Cheap
-   to call every frame (font-cut does): one request per name, ever. */
+/* Make `name` drawable: system and library fonts already are, and so is a font
+   installed on this PC. Resolves false for any other name (it draws in the
+   fallback font): nothing is ever fetched from the web. Cheap to call every
+   frame (font-cut does): one check per name, ever. */
 function ensureFont(name) {
   if (!name || SYSTEM_FONTS.includes(name)) return FONT_READY;
   let req = runtime.fontReq.get(name);
   if (req) return req;
   req = (async () => {
     await (libraryFontsReady || loadLibraryFonts());
-    if (runtime.customFonts.includes(name) || fontRegistered(name) || fontInstalled(name)) return true;
-    const ok = await new Promise((resolve) => {
-      const link = document.createElement("link");
-      link.rel = "stylesheet";
-      // CORS mode so @font-face files stay origin-clean when fillText hits the canvas.
-      link.crossOrigin = "anonymous";
-      link.href = "https://fonts.googleapis.com/css2?family=" +
-        encodeURIComponent(name).replace(/%20/g, "+") + ":" + GOOGLE_FONT_STYLES + "&display=swap";
-      link.onload = () => resolve(true);
-      link.onerror = () => { link.remove(); resolve(false); };
-      document.head.appendChild(link);
-    });
-    if (!ok) return false;
-    runtime.googleLoaded.add(name);
-    // fetch the usual faces now instead of on the first frame that draws them
-    await Promise.all(["400", "700"].map((w) => document.fonts.load(`${w} 64px "${name}"`).catch(() => { })));
-    return true;
+    return runtime.customFonts.includes(name) || fontRegistered(name) || fontInstalled(name);
   })();
   runtime.fontReq.set(name, req);
   return req;

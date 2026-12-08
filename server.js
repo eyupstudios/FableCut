@@ -34,6 +34,7 @@ const {
   dryRunProfile,
 } = require("./encode-profiles");
 const { maybeFaststart } = require("./faststart");
+const { createBgCutout } = require("./bg-cutout");
 const { pruneCache } = require("./frame-cache");
 const { createExportJobs } = require("./export-jobs");
 const { denoiseFile, AMOUNT_IDS: DENOISE_AMOUNTS } = require("./denoise");
@@ -97,10 +98,12 @@ const MIME = {
   ".gif": "image/gif", ".webp": "image/webp", ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
   ".ttf": "font/ttf", ".otf": "font/otf", ".woff": "font/woff", ".woff2": "font/woff2",
+  ".wasm": "application/wasm",
 };
 
 ensureDirs();
 const projects = createProjects({ dataDir: DATA_DIR, projectFile: PROJECT_FILE, libraryDir: LIBRARY_DIR });
+const bgCutout = createBgCutout({ dataDir: DATA_DIR });
 const history = createHistory({ projects, autoMinutes: Number(process.env.FABLECUT_AUTO_VERSION_MIN) || 10 });
 /* project.json that can't be read at startup (a crash mid-write by another tool, a
    bad hand edit): keep it aside and put back the newest good copy. */
@@ -1489,6 +1492,28 @@ const server = http.createServer(async (req, res) => {
   /* Finished exports */
   if (p.startsWith("/exports/")) {
     serveFile(req, res, path.join(EXPORTS_DIR, path.basename(p)));
+    return;
+  }
+
+  /* Background cut-out model (bg-cutout.js): its status; the one download, which only the
+     editor page's "Get background cut-out" button starts (a browser POST always carries an
+     Origin header, so a script or an agent's tool calling this without one is refused); and
+     its files, served from this PC once downloaded. Nothing downloads at start-up. */
+  if (p === "/api/bgcut" && req.method === "GET") { sendJSON(res, 200, bgCutout.status()); return; }
+  if (p === "/api/bgcut/get" && req.method === "POST") {
+    if (!req.headers.origin) {
+      sendJSON(res, 403, { error: "the background cut-out downloads only when you press Get background cut-out in the editor" });
+      return;
+    }
+    await readBody(req).catch(() => { });
+    bgCutout.get();
+    sendJSON(res, 202, bgCutout.status());
+    return;
+  }
+  if (p.startsWith("/models/bg-cutout/")) {
+    const f = bgCutout.file(p.slice("/models/bg-cutout/".length));
+    if (!f) { res.writeHead(404); res.end(); return; }
+    serveFile(req, res, f.path);
     return;
   }
 
