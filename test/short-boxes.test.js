@@ -165,3 +165,10 @@ test("the Shorts tab: one bar (60 s either side, zoom, Fit), Pause / Resume / St
                       "frame: frameOut(b)", "cropNow(b)", "followPick"])
     assert.ok(src.includes(want), want);
 });
+test("14 Dec (Steve): the Shorts tab's 'No Shorts yet' sentence reads as one paragraph, not columns round + Short", () => {
+  // .dim is inline-flex everywhere; on this <p> it laid the bold "+ Short" out as its own column, overlapping the text
+  const css = fs.readFileSync(path.join(__dirname, "..", "style.css"), "utf8");
+  assert.match(css, /\.sbt-empty\s*\{[^}]*display:\s*block/);
+  const js = fs.readFileSync(path.join(__dirname, "..", "short-boxes.js"), "utf8");
+  assert.match(js, /class="dim sbt-empty">No Shorts yet/);
+});
